@@ -1,0 +1,89 @@
+title: Tuya Vacuum
+views:
+  - title: Vacuum
+    path: tuya-vacuum
+    icon: mdi:robot-vacuum
+    cards:
+      - type: picture-elements
+        title: Latest vacuum map
+        image: /api/camera_proxy/camera.tuya_vacuum_map
+        elements:
+          # Replace the example percentages with template-card positioning or
+          # a floor-plan panel if your map coordinates are available as pixels.
+          - type: state-icon
+            entity: sensor.tuya_vacuum_position
+            icon: mdi:robot-vacuum
+            style:
+              left: 50%
+              top: 50%
+              color: red
+          - type: state-label
+            entity: sensor.tuya_vacuum_position
+            style:
+              left: 50%
+              top: 58%
+              color: white
+              background: "rgba(0,0,0,0.55)"
+      - type: entities
+        title: Vacuum status
+        entities:
+          - entity: binary_sensor.tuya_vacuum_map_ready
+          - entity: sensor.tuya_vacuum_position
+      - type: entities
+        title: Room selection
+        entities:
+          # Rooms/IDs are available on the camera's attributes/map metadata.
+          # Choose room_ids below to invoke room-specific cleaning.
+          - entity: camera.tuya_vacuum_map
+            name: Latest map (room metadata)
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Start
+            icon: mdi:play
+            tap_action:
+              action: call-service
+              service: tuya_vacuum_full.start_clean
+          - type: button
+            name: Stop
+            icon: mdi:stop
+            tap_action:
+              action: call-service
+              service: tuya_vacuum_full.stop_clean
+          - type: button
+            name: Pause
+            icon: mdi:pause
+            tap_action:
+              action: call-service
+              service: tuya_vacuum_full.pause_clean
+          - type: button
+            name: Resume
+            icon: mdi:play-pause
+            tap_action:
+              action: call-service
+              service: tuya_vacuum_full.resume_clean
+      - type: horizontal-stack
+        cards:
+          - type: button
+            name: Locate
+            icon: mdi:map-marker
+            tap_action:
+              action: call-service
+              service: tuya_vacuum_full.locate
+          - type: button
+            name: Edit map
+            icon: mdi:pencil
+            tap_action:
+              action: call-service
+              service: tuya_vacuum_full.edit_map
+              data:
+                interactive: true
+      - type: picture
+        title: Historic map archive
+        image: /local/tuya_vacuum_full/archive_latest.png
+        tap_action:
+          action: more-info
+          entity: camera.tuya_vacuum_map
+        # To browse historic PNGs, install a gallery carousel card (e.g.
+        # custom:gallery-card) and point its entities/images at the files in
+        # config/tuya_vacuum_full/<device_id>/, exposed via /local as needed.

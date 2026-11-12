@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tuya Vacuum (Full)",
+        "description": "Enter your Tuya Cloud credentials. Get client_id / client_secret from https://iot.tuya.com (Cloud Project -> Service API). Secrets can also be placed in secrets.yaml as tuya_client_id / tuya_client_secret.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "region": "Data Center Region",
+          "device_id": "Device ID (virtual ID of the vacuum)",
+          "map_scale": "Map scale (pixels per cell)",
+          "track_position": "Track robot position every 10 s"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate Tuya Vacuum",
+        "description": "The Tuya Cloud token is no longer valid. Re-enter credentials.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid client_id / client_secret or wrong region.",
+      "cannot_connect": "Cannot reach the Tuya Cloud. Check the region and network."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "reauth_successful": "Re-authentication was successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Tuya Vacuum options",
+        "data": {
+          "map_scale": "Map scale (pixels per cell)",
+          "track_position": "Track robot position every 10 s",
+          "scan_interval": "Map archive refresh interval (seconds)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "China",
+        "us": "US West",
+        "us-e": "US East",
+        "eu": "EU Central",
+        "eu-w": "EU West",
+        "in": "India",
+        "sg": "Singapore"
+      }
+    }
+  },
+  "services": {
+    "start_clean": {
+      "name": "Start cleaning",
+      "description": "Starts a cleaning run. Optionally pass room_ids to clean only selected rooms.",
+      "fields": {
+        "room_ids": {
+          "name": "Room IDs",
+          "description": "List of integer room IDs from the latest map."
+        }
+      }
+    },
+    "stop_clean": {"name": "Stop cleaning", "description": "Stops the current cleaning run."},
+    "pause_clean": {"name": "Pause cleaning", "description": "Pauses the current cleaning run."},
+    "resume_clean": {"name": "Resume cleaning", "description": "Resumes a paused cleaning run."},
+    "locate": {"name": "Locate robot", "description": "Triggers the 'find my robot' sound on the vacuum."},
+    "upload_map": {
+      "name": "Upload map",
+      "description": "Uploads a PNG file back to Tuya Cloud or stores it locally in the archive.",
+      "fields": {
+        "file_path": {"name": "File path", "description": "Path to the PNG file."},
+        "upload_to_cloud": {"name": "Upload to cloud", "description": "If true, push to Tuya Cloud; otherwise store locally."}
+      }
+    },
+    "edit_map": {
+      "name": "Edit map",
+      "description": "Draw/erase walls, rename or merge rooms on the latest map. The result is re-encoded with the LZ4 tolerant encoder.",
+      "fields": {
+        "walls": {"name": "Wall points", "description": "List of [x, y] points to draw as walls."},
+        "erase": {"name": "Erase points", "description": "List of [x, y] points to clear."},
+        "rename_room": {"name": "Rename rooms", "description": "List of [room_id, new_name]."},
+        "merge_rooms": {"name": "Merge rooms", "description": "List of room IDs; all but the first are merged into it."},
+        "interactive": {"name": "Interactive", "description": "Reserved for future interactive editing."}
+      }
+    }
+  }
+}

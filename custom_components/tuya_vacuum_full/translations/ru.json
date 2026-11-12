@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tuya Vacuum (Full)",
+        "description": "Введите учётные данные Tuya Cloud. client_id / client_secret можно получить на https://iot.tuya.com (Cloud Project -> Service API). Также их можно хранить в secrets.yaml как tuya_client_id / tuya_client_secret.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "region": "Регион дата-центра",
+          "device_id": "ID устройства (virtual ID пылесоса)",
+          "map_scale": "Масштаб карты (пикселей на клетку)",
+          "track_position": "Отслеживать позицию робота каждые 10 с"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Повторная авторизация Tuya Vacuum",
+        "description": "Токен Tuya Cloud больше недействителен. Введите учётные данные заново.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Неверные client_id / client_secret или регион.",
+      "cannot_connect": "Не удаётся подключиться к Tuya Cloud. Проверьте регион и сеть."
+    },
+    "abort": {
+      "already_configured": "Это устройство уже настроено.",
+      "reauth_successful": "Повторная авторизация прошла успешно."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Настройки Tuya Vacuum",
+        "data": {
+          "map_scale": "Масштаб карты (пикселей на клетку)",
+          "track_position": "Отслеживать позицию робота каждые 10 с",
+          "scan_interval": "Интервал обновления архива карт (секунды)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "cn": "Китай",
+        "us": "США (запад)",
+        "us-e": "США (восток)",
+        "eu": "Европа (центр)",
+        "eu-w": "Европа (запад)",
+        "in": "Индия",
+        "sg": "Сингапур"
+      }
+    }
+  },
+  "services": {
+    "start_clean": {
+      "name": "Запуск уборки",
+      "description": "Запускает уборку. Можно передать room_ids для уборки только выбранных комнат.",
+      "fields": {
+        "room_ids": {
+          "name": "ID комнат",
+          "description": "Список целочисленных ID комнат из последней карты."
+        }
+      }
+    },
+    "stop_clean": {"name": "Остановить уборку", "description": "Останавливает текущую уборку."},
+    "pause_clean": {"name": "Пауза уборки", "description": "Приостанавливает текущую уборку."},
+    "resume_clean": {"name": "Продолжить уборку", "description": "Возобновляет приостановленную уборку."},
+    "locate": {"name": "Найти робота", "description": "Включает звуковой сигнал «найди мой робот» на пылесосе."},
+    "upload_map": {
+      "name": "Загрузить карту",
+      "description": "Загружает PNG обратно в Tuya Cloud или сохраняет локально в архиве.",
+      "fields": {
+        "file_path": {"name": "Путь к файлу", "description": "Путь к PNG-файлу."},
+        "upload_to_cloud": {"name": "В облако", "description": "Если true — отправить в Tuya Cloud, иначе сохранить локально."}
+      }
+    },
+    "edit_map": {
+      "name": "Редактировать карту",
+      "description": "Рисует/стирает стены, переименовывает или объединяет комнаты на последней карте. Результат перекодируется tolerant-декодером LZ4.",
+      "fields": {
+        "walls": {"name": "Точки стен", "description": "Список точек [x, y] для отрисовки стен."},
+        "erase": {"name": "Точки стирания", "description": "Список точек [x, y] для очистки."},
+        "rename_room": {"name": "Переименовать комнаты", "description": "Список [room_id, новое_имя]."},
+        "merge_rooms": {"name": "Объединить комнаты", "description": "Список ID комнат; все кроме первой объединяются в неё."},
+        "interactive": {"name": "Интерактивный режим", "description": "Зарезервировано для будущего интерактивного редактирования."}
+      }
+    }
+  }
+}

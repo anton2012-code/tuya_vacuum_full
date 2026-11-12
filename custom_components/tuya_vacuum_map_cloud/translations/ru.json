@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tuya Vacuum Map (Cloud)",
+        "description": "Укажите ключи проекта Tuya IoT Cloud и Device ID пылесоса.",
+        "data": {
+          "client_id": "Client ID (Access ID)",
+          "client_secret": "Client Secret (Access Secret)",
+          "region": "Data Center",
+          "device_id": "Device ID",
+          "name": "Название",
+          "map_scale": "Масштаб карты (пикселей на клетку)"
+        },
+        "data_description": {
+          "client_id": "Из обзора проекта на iot.tuya.com.",
+          "client_secret": "Из обзора проекта на iot.tuya.com.",
+          "region": "Должен совпадать с Data Center, выбранным на iot.tuya.com.",
+          "device_id": "20-символьный ID робота-пылесоса.",
+          "map_scale": "Чем больше значение, тем крупнее картинка."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удалось связаться с облаком Tuya",
+      "invalid_auth": "Неверные ключи",
+      "unknown": "Неизвестная ошибка"
+    },
+    "abort": {
+      "already_configured": "Это устройство уже добавлено"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Настройки карты",
+        "data": {
+          "map_scale": "Масштаб карты (пикселей на клетку)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "camera": {
+      "map": {
+        "name": "Карта"
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+*.log
+.DS_Store
+config.json
+mobile_session.json
+*_clean.ps1
+push_to_github.ps1
+tuya_devices_*.csv
+tuya_devices_*.json
+map_out/
+*.bat
