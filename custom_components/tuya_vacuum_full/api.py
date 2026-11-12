@@ -457,11 +457,13 @@ class TuyaCloudAPI:
         """Signed GET with automatic token refresh."""
         token = await self.get_token()
         try:
-            return await self._request("GET", path, query, token)
+            return await self._request(
+                "GET", path, query=query, token=token)
         except TuyaError as exc:
             if exc.code in (1010, 1011, 1012):
                 token = await self.get_token(force=True)
-                return await self._request("GET", path, query, token)
+                return await self._request(
+                    "GET", path, query=query, token=token)
             raise
 
     # --- commands -----------------------------------------------------------
