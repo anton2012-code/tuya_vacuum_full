@@ -1,9 +1,0 @@
-{
-  "domain": "tuya_vacuum_map_cloud",
-  "name": "Tuya Vacuum Map (Cloud)",
-  "codeowners": [],
-  "config_flow": true,
-  "documentation": "https://www.home-assistant.io/integrations/camera/",
-  "iot_class": "cloud_polling",
-  "requirements": ["Pillow>=10.0.0"]
-}
