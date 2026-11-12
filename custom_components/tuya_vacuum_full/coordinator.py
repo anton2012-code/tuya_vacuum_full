@@ -93,7 +93,7 @@ class TuyaVacuumCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return (self.archive_dir / f"{record_id}.png",
                 self.archive_dir / f"{record_id}.json")
 
-    def _save_map_files(self, vacuum_map: VacuumMap) -> None:
+    async def _save_map_files(self, vacuum_map: VacuumMap) -> None:
         png_path, json_path = self.archive_paths(vacuum_map.record_id)
         png_path.write_bytes(vacuum_map.image)
         meta = {
