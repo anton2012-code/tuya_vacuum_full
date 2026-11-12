@@ -2,10 +2,10 @@
   "domain": "tuya_vacuum_full",
   "name": "Tuya Vacuum (Full)",
   "version": "1.0.0",
-  "codeowners": ["@anton2012-code"],
+  "codeowners": ["@YourGitHubUser"],
   "config_flow": true,
   "iot_class": "cloud_polling",
   "requirements": ["Pillow>=10.0.0"],
   "dependencies": [],
-  "documentation": "https://github.com/anton2012-code/tuya_vacuum_full"
+  "documentation": "https://github.com/YourRepo/tuya_vacuum_full"
 }

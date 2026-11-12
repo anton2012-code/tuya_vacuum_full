@@ -1,59 +1,53 @@
-"""Position sensor: x/y/heading polled every 10 s."""
-
+"""Position sensor for Tuya Vacuum (Full)."""
 from __future__ import annotations
 
+import logging
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from .coordinator import TuyaVacuumCoordinator
 
-from .const import ATTR_HEADING, ATTR_X, ATTR_Y, CONF_TRACK_POSITION, DOMAIN
-from .coordinator import TuyaPositionCoordinator
+_LOGGER = logging.getLogger(__name__)
 
-
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
-                            async_add_entities: AddEntitiesCallback) -> None:
-    if not entry.data.get(CONF_TRACK_POSITION, True):
-        return
-    data = hass.data[DOMAIN][entry.entry_id]
-    coordinator: TuyaPositionCoordinator = data["position_coordinator"]
-    async_add_entities([TuyaVacuumPositionSensor(coordinator, entry)])
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    coordinator = hass.data["tuya_vacuum_full"][entry.entry_id]["coordinator"]
+    async_add_entities([TuyaVacuumPositionSensor(coordinator)])
 
 
-class TuyaVacuumPositionSensor(
-        CoordinatorEntity[TuyaPositionCoordinator], SensorEntity):
-    """Reports the vacuum's current position as a single state string."""
+class TuyaVacuumPositionSensor(SensorEntity):
+    """Sensor reporting vacuum X/Y coordinates and heading."""
 
-    _attr_name = "Tuya Vacuum Position"
-    _attr_icon = "mdi:robot-vacuum"
+    def __init__(self, coordinator: TuyaVacuumCoordinator) -> None:
+        self._coordinator = coordinator
+        self._attr_name = "Tuya Vacuum Position"
+        self._attr_unique_id = f"{coordinator.device_id}_position"
+        self._attr_icon = "mdi:crosshairs-gps"
+        coordinator.async_add_listener(self._handle_coordinator_update)
 
-    def __init__(self, coordinator: TuyaPositionCoordinator,
-                 entry: ConfigEntry) -> None:
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{entry.data['device_id']}_position"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, entry.data["device_id"])},
-            "name": "Tuya Vacuum",
-            "manufacturer": "Tuvio",
-            "model": "TR04MLBB",
-        }
+    def _handle_coordinator_update(self) -> None:
+        self.async_write_ha_state()
 
     @property
-    def native_value(self) -> str | None:
-        data = self.coordinator.data or {}
-        x, y, heading = data.get(ATTR_X), data.get(ATTR_Y), data.get(ATTR_HEADING)
+    def native_value(self) -> str:
+        data = self._coordinator.data or {}
+        pos = data.get("position", {})
+        x = pos.get("x")
+        y = pos.get("y")
+        heading = pos.get("heading")
         if x is None or y is None:
-            return "unknown"
-        if heading is not None:
-            return f"x={x:.1f}, y={y:.1f}, heading={heading}°"
-        return f"x={x:.1f}, y={y:.1f}"
+            return "неизвестно"
+        return f"X:{x} Y:{y} H:{heading if heading is not None else 0}°"
 
     @property
     def extra_state_attributes(self) -> dict:
-        data = self.coordinator.data or {}
+        pos = (self._coordinator.data or {}).get("position", {})
         return {
-            ATTR_X: data.get(ATTR_X),
-            ATTR_Y: data.get(ATTR_Y),
-            ATTR_HEADING: data.get(ATTR_HEADING),
+            "x": pos.get("x"),
+            "y": pos.get("y"),
+            "heading": pos.get("heading"),
         }

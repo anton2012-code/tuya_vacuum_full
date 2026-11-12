@@ -1,46 +1,33 @@
-"""Binary sensor: true when a valid map is available."""
-
+"""Binary sensor for Tuya Vacuum map ready status."""
 from __future__ import annotations
 
-from homeassistant.components.binary_sensor import (
-    BinarySensorDeviceClass,
-    BinarySensorEntity,
-)
-from homeassistant.config_entries import ConfigEntry
+import logging
+from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-from .const import DOMAIN
 from .coordinator import TuyaVacuumCoordinator
 
+_LOGGER = logging.getLogger(__name__)
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
-                            async_add_entities: AddEntitiesCallback) -> None:
-    data = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([
-        TuyaMapReadyBinarySensor(data["map_coordinator"], entry)])
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    coordinator = hass.data["tuya_vacuum_full"][entry.entry_id]["coordinator"]
+    async_add_entities([TuyaMapReadyBinarySensor(coordinator)])
 
 
-class TuyaMapReadyBinarySensor(
-        CoordinatorEntity[TuyaVacuumCoordinator], BinarySensorEntity):
-    """On when the latest map has a decodable image."""
+class TuyaMapReadyBinarySensor(BinarySensorEntity):
+    """Binary sensor indicating if a map is available."""
 
-    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
-    _attr_name = "Tuya Vacuum Map Ready"
-
-    def __init__(self, coordinator: TuyaVacuumCoordinator,
-                 entry: ConfigEntry) -> None:
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{entry.data['device_id']}_map_ready"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, entry.data["device_id"])},
-            "name": "Tuya Vacuum",
-            "manufacturer": "Tuvio",
-            "model": "TR04MLBB",
-        }
+    def __init__(self, coordinator: TuyaVacuumCoordinator) -> None:
+        self._coordinator = coordinator
+        self._attr_name = "Tuya Vacuum Map Ready"
+        self._attr_unique_id = f"{coordinator.device_id}_map_ready"
+        self._attr_icon = "mdi:map-check"
 
     @property
     def is_on(self) -> bool:
-        latest = self.coordinator.latest
-        return latest is not None and bool(latest.image) and latest.width > 0
+        return self._coordinator.latest_map_bytes is not None
