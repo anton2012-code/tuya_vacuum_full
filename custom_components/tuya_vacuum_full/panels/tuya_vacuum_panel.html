@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tuvio Vacuum Map</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; background: #f5f5f5; color: #333; }
+    .header { background: #03a9f4; color: white; padding: 16px 24px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .header h1 { font-size: 18px; font-weight: 600; margin: 0; }
+    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-top: 2px; }
+    .status-online { background: #4caf50; color: white; }
+    .status-offline { background: #f44336; color: white; }
+    .content { display: flex; flex-direction: column; height: calc(100vh - 56px); }
+    .map-section { flex: 1; padding: 24px; display: flex; align-items: center; justify-content: center; background: #e0e0e0; }
+    .map-placeholder { width: 80%; height: 80%; background: #fff; border: 2px dashed #ccc; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; font-size: 16px; }
+    .controls-section { padding: 16px 24px; background: #fff; border-top: 1px solid #e0e0e0; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    .btn { padding: 10px 20px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
+    .btn-primary { background: #03a9f4; color: white; }
+    .btn-primary:hover { background: #0288d1; }
+    .btn-success { background: #4caf50; color: white; }
+    .btn-success:hover { background: #388e3c; }
+    .btn-danger { background: #f44336; color: white; }
+    .btn-danger:hover { background: #d32f2f; }
+    .btn-secondary { background: #757575; color: white; }
+    .btn-secondary:hover { background: #616161; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .label { font-size: 12px; color: #666; margin-right: 8px; font-weight: 600; text-transform: uppercase; }
+    .info-panel { display: flex; gap: 16px; margin-top: 8px; }
+    .info-item { text-align: center; padding: 8px 16px; background: #f5f5f5; border-radius: 8px; min-width: 100px; }
+    .info-value { font-size: 18px; font-weight: 700; color: #333; margin-top: 4px; }
+    .info-label { font-size: 11px; color: #666; text-transform: uppercase; }
+    .ws-status { margin-left: auto; padding: 4px 12px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .ws-connected { background: #4caf50; color: white; }
+    .ws-disconnected { background: #f44336; color: white; }
+    .spinner { width: 24px; height: 24px; border: 3px solid #f3f3f3; border-top: 3px solid #03a9f4; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M20,7H4C2.8,7,2,7.8,2,9v11c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V9C22,7.8,21.2,7,20,7z M20,17H4v-6l3.5-3.5l1.5,1.5L10,12l1.5-1.5L12,9l1.5,1.5L16,11L20,17z"/>
+    </svg>
+    <div>
+      <h1>Tuvio Vacuum Map</h1>
+      <div class="status-badge status-offline" id="ws-status">Не подключено</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="map-section">
+      <div class="map-placeholder">
+        <div style="font-size: 48px; margin-bottom: 16px;">🧹</div>
+        <div>Карта не загружена</div>
+        <div style="font-size: 12px; margin-top: 8px;">Нажмите "Обновить карту" для загрузки</div>
+      </div>
+    </div>
+
+    <div class="controls-section">
+      <div class="controls-left">
+        <button class="btn btn-primary" id="btn-start" onclick="sendCommand('start_clean')">
+          <span>▶</span> Начать уборку
+        </button>
+        <button class="btn btn-danger" id="btn-stop" onclick="sendCommand('stop_clean')">
+          <span>⏹</span> Стоп
+        </button>
+        <button class="btn btn-secondary" id="btn-pause" onclick="sendCommand('pause_clean')">
+          <span>⏸</span> Пауза
+        </button>
+        <button class="btn btn-secondary" id="btn-resume" onclick="sendCommand('resume_clean')">
+          <span>▶</span> Возобновить
+        </button>
+        <button class="btn btn-primary" id="btn-locate" onclick="sendCommand('locate')">
+          <span>🔍</span> Найти робота
+        </button>
+        <button class="btn btn-secondary" id="btn-home" onclick="sendCommand('return_home')">
+          <span>🏠</span> На базу
+        </button>
+      </div>
+
+      <div class="controls-right">
+        <div class="info-panel">
+          <div class="info-value" id="status-text">—</div>
+          <div class="info-label">Статус</div>
+        </div>
+        <div class="info-panel">
+          <div class="info-value" id="battery-text">—</div>
+          <div class="info-label">Батарея</div>
+        </div>
+        <div class="info-panel">
+          <div class="info-value" id="position-text">—</div>
+          <div class="info-label">Позиция</div>
+        </div>
+        <div class="ws-status ws-disconnected" id="ws-indicator">О프лайн</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WS_URL = 'ws://' + window.location.host + '/api/websocket';
+    const WS_URL_SECURE = 'wss://' + window.location.host + '/api/websocket';
+    const API_URL = window.location.origin + '/api';
+
+    let ws = null;
+    let accessToken = null;
+    let messageId = 0;
+
+    // Get access token from Home Assistant
+    async function getAccessToken() {
+      try {
+        // In HA custom panels, the token is available via localStorage or passed via URL
+        // For now, we'll need to authenticate
+        const response = await fetch(API_URL + '/auth/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'grant_type=authorization_code&code=' + window.localStorage.getItem('ha_access_code') + '&client_id=' + window.location.origin
+        });
+        if (response.ok) {
+          const data = await response.json();
+          accessToken = data.access_token;
+          return accessToken;
+        }
+      } catch (e) {
+        console.log('Token exchange failed:', e);
+      }
+      return null;
+    }
+
+    function connectWS() {
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+
+      const url = window.location.protocol === 'https:' ? WS_URL_SECURE : WS_URL;
+      ws = new WebSocket(url);
+
+      ws.onopen = () => {
+        console.log('WebSocket connected');
+        document.getElementById('ws-status').textContent = 'Подключено';
+        document.getElementById('ws-status').className = 'ws-status ws-connected';
+        document.getElementById('ws-indicator').textContent = 'Подключено';
+        document.getElementById('ws-indicator').className = 'ws-status ws-connected';
+        
+        // Authenticate
+        if (accessToken) {
+          ws.send(JSON.stringify({
+            id: ++messageId,
+            type: 'auth',
+            access_token: accessToken
+          }));
+        }
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === 'auth_required') {
+          // Need to authenticate
+          if (accessToken) {
+            ws.send(JSON.stringify({
+              id: ++messageId,
+              type: 'auth',
+              access_token: accessToken
+            }));
+          }
+        } else if (msg.type === 'auth_ok') {
+          console.log('Authenticated');
+          subscribeToEvents();
+        } else if (msg.type === 'event') {
+          handleEvent(msg.event);
+        } else if (msg.id && msg.success !== undefined) {
+          console.log('Command response:', msg);
+        }
+      };
+
+      ws.onclose = () => {
+        console.log('WebSocket disconnected');
+        document.getElementById('ws-status').textContent = 'Отключено';
+        document.getElementById('ws-status').className = 'ws-status ws-disconnected';
+        document.getElementById('ws-indicator').textContent = 'Отключено';
+        document.getElementById('ws-indicator').className = 'ws-status ws-disconnected';
+        setTimeout(connectWS, 3000);
+      };
+
+      ws.onerror = (err) => {
+        console.error('WebSocket error:', err);
+      };
+    }
+
+    function subscribeToEvents() {
+      ws.send(JSON.stringify({
+        id: ++messageId,
+        type: 'subscribe_events',
+        event_type: 'state_changed'
+      }));
+    }
+
+    function handleEvent(event) {
+      const entity = event.event.data.entity_id;
+      if (!entity || !entity.startsWith('vacuum.')) return;
+
+      const newState = event.event.data.new_state;
+      if (!newState) return;
+
+      updateStatus(newState);
+    }
+
+    function updateStatus(state) {
+      const statusText = document.getElementById('status-text');
+      const batteryText = document.getElementById('battery-text');
+      const positionText = document.getElementById('position-text');
+
+      statusText.textContent = state.attributes.friendly_name || 'Пылесос';
+      statusText.style.color = state.state === 'cleaning' ? '#4caf50' : '#666';
+
+      const battery = state.attributes.battery_level;
+      batteryText.textContent = battery !== undefined ? battery + '%' : '—';
+
+      const pos_x = state.attributes.pos_x;
+      const pos_y = state.attributes.pos_y;
+      positionText.textContent = pos_x !== undefined && pos_y !== undefined ? `X:${pos_x} Y:${pos_y}` : '—';
+    }
+
+    async function sendCommand(code) {
+      if (!accessToken) {
+        accessToken = await getAccessToken();
+        if (!accessToken) {
+          alert('Необходима авторизация в Home Assistant');
+          return;
+        }
+      }
+
+      const payload = {
+        id: ++messageId,
+        type: 'call_service',
+        domain: 'tuya_vacuum_full',
+        service: code,
+        service_data: {
+          device_id: 'bf3b3caa50d885e8992jln'
+        }
+      };
+
+      if (code === 'start_clean' && document.getElementById('room-select').value) {
+        payload.service_data.room_ids = [parseInt(document.getElementById('room-select').value)];
+      }
+
+      ws.send(JSON.stringify(payload));
+    }
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      connectWS();
+    });
+  </script>
+</body>
+</html>
