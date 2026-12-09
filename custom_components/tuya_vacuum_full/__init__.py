@@ -2,42 +2,94 @@
 from __future__ import annotations
 
 import logging
+import os
+from pathlib import Path
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from .const import DOMAIN
+from homeassistant.components.frontend import async_register_built_in_panel
+
+from .const import DOMAIN, CONF_CLIENT_ID, CONF_CLIENT_SECRET, CONF_REGION, CONF_DEVICE_ID, CONF_MAP_SCALE, CONF_TRACK_POSITION
 from .api import TuyaVacuumApi
 from .coordinator import TuyaVacuumCoordinator
+from .services import async_setup_services, async_unload_services
 
 _LOGGER = logging.getLogger(__name__)
+
 PLATFORMS = ["camera", "binary_sensor", "position_sensor"]
+
+PANEL_URL = "tuya_vacuum"
+PANEL_TITLE = "Tuvio Vacuum"
+PANEL_ICON = "mdi:robot-vacuum"
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up Tuya Vacuum (Full) from a config entry."""
+    # -----------------------------------------------------------------
+    # Create API instance
+    # -----------------------------------------------------------------
     api = TuyaVacuumApi(entry.data["client_id"], entry.data["client_secret"], entry.data["region"], entry.data["device_id"])
-    try:
-        await api.async_authenticate()
-    except Exception:
-        await api.close()
-        raise
-    coordinator = TuyaVacuumCoordinator(hass, api, entry.data["device_id"])
-    await coordinator.async_config_entry_first_refresh()
-    await coordinator.async_fetch_map_archive()
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"api": api, "coordinator": coordinator}
-    # expose API via entry.runtime_data for services
+    await api.async_authenticate()
+
+    # Store API on the entry for later use (services, etc.)
     entry.runtime_data = type('RuntimeData', (), {})()
     entry.runtime_data.api = api
+
+    # -----------------------------------------------------------------
+    # Data coordinator (polls map list & position)
+    # -----------------------------------------------------------------
+    coordinator = TuyaVacuumCoordinator(hass, api, entry.data.get("track_position", True))
+    entry.runtime_data.coordinator = coordinator
+    await coordinator.async_config_entry_first_refresh()
+
+    # -----------------------------------------------------------------
+    # Register platforms
+    # -----------------------------------------------------------------
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    from .services import async_setup_services
+
+    # -----------------------------------------------------------------
+    # Register services
+    # -----------------------------------------------------------------
     await async_setup_services(hass, entry)
+
+    # -----------------------------------------------------------------
+    # Register custom panel
+    # -----------------------------------------------------------------
+    panel_dir = os.path.join(os.path.dirname(__file__), "panels")
+    hass.http.register_static_path(
+        f"/api/{DOMAIN}/panel",
+        str(Path(__file__).parent / "panels")
+    )
+    
+    async def register_panel():
+        """Register the custom panel."""
+        try:
+            await hass.components.frontend.async_register_built_in_panel(
+                "iframe",
+                "Tuvio Vacuum",
+                "mdi:robot-vacuum",
+                f"/api/tuya_vacuum_full/panel/index.html",
+                require_admin=False
+            )
+        except Exception as e:
+            _LOGGER.warning("Failed to register panel: %s", e)
+
+    hass.async_create_task(register_panel())
+
     return True
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
-        return False
-    runtime = hass.data[DOMAIN].pop(entry.entry_id)
-    await runtime["api"].close()
-    from .services import async_unload_services
+    """Unload a config entry."""
     await async_unload_services(hass, entry)
-    return True
+
+    # Unload platforms
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+    if unload_ok:
+        runtime = hass.data[DOMAIN].pop(entry.entry_id)
+        await runtime["api"].close()
+        await async_unload_services(hass, entry)
+
+    return unload_ok
