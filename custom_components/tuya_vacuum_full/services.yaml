@@ -1,35 +1,31 @@
 start_clean:
   name: Начать уборку
-  description: Запускает уборку (всё помещение или указанные комнаты).
-  fields:
-    room_ids:
-      name: Комнаты
-      description: Список ID комнат (необязательно).
-      required: false
-      example: "[1, 2]"
-      selector:
-        object:
+  description: Запускает уборку (power_go = true).
 
 stop_clean:
   name: Остановить уборку
-  description: Немедленно остановить уборку.
+  description: Останавливает уборку и снимает паузу (power_go = false, pause = false).
 
 pause_clean:
   name: Пауза
-  description: Поставить уборку на паузу.
+  description: Ставит уборку на паузу (pause = true).
 
 resume_clean:
   name: Возобновить
-  description: Продолжить приостановленную уборку.
+  description: Снимает паузу (pause = false).
 
 locate:
   name: Найти робота
-  description: Подать звуковой сигнал для поиска робота.
+  description: Робот подаёт звуковой сигнал (seek = true).
 
-upload_map:
-  name: Загрузить карту
-  description: Загрузить изображение карты.
-
-edit_map:
-  name: Редактировать карту
-  description: Открыть редактор границ помещений.
+send_command:
+  name: Отправить ДП
+  description: Отправить произвольные точки данных на устройство.
+  fields:
+    dps:
+      name: Точки данных
+      description: Словарь DP → значение, например {"suction": "strong"}.
+      required: true
+      example: '{"suction": "strong"}'
+      selector:
+        object:

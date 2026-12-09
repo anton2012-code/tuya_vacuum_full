@@ -139,7 +139,7 @@ class TuyaVacuumApi:
         """Refresh access token using refresh_token (GET /v1.0/token/{refresh_token})."""
         session = await self._get_session()
         path = f"/v1.0/token/{self.refresh_token}"
-        timestamp, signature = self._sign("GET", path, "", "")
+        timestamp, signature = self._sign("GET", path, None, "", "")
         headers = {
             "client_id": self.client_id,
             "sign": signature,
