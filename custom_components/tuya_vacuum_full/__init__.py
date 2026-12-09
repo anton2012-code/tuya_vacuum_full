@@ -9,7 +9,7 @@ from .api import TuyaVacuumApi
 from .coordinator import TuyaVacuumCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS = ["camera", "binary_sensor", "sensor"]
+PLATFORMS = ["camera", "binary_sensor", "position_sensor"]
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
