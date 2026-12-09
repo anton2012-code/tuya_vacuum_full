@@ -57,15 +57,24 @@ class TuyaVacuumApi:
     # ------------------------------------------------------------------
     # Signature helper – mirrors the logic from tuya_vacuum_map_cloud
     # ------------------------------------------------------------------
-    def _sign(self, method: str, path_query: str, body: str, token: str) -> tuple[str, str]:
+    def _sign(self, method: str, path: str, query: dict[str, Any] | None, body: str, token: str) -> tuple[str, str]:
         """Create Tuya signature and timestamp.
 
         The string to sign is:
-            client_id + token (if any) + timestamp + "\n" + method + "\n" +
-            SHA256(body) + "\n\n" + path_query
+            client_id + token (if any) + timestamp + 
+            method + "\n" + content_hash + "\n\n" + path + "?" + sorted_query_params
         """
         timestamp = str(int(time.time() * 1000))
         content_hash = hashlib.sha256(body.encode()).hexdigest()
+
+        # Build sorted query string for signature
+        query_str = ""
+        if query:
+            query_str = "&".join(f"{k}={v}" for k, v in sorted(query.items()))
+        path_query = f"{path}"
+        if query:
+            path_query += "?" + "&".join(f"{k}={v}" for k, v in sorted(query.items()))
+
         string_to_sign = f"{method}\n{content_hash}\n\n{path_query}"
         message = f"{self.client_id}{token or ''}{timestamp}{string_to_sign}"
         signature = hmac.new(self.client_secret.encode(), message.encode(), hashlib.sha256).hexdigest().upper()
@@ -78,16 +87,16 @@ class TuyaVacuumApi:
         """Authenticate and obtain access token (GET /v1.0/token)."""
         session = await self._get_session()
         path = "/v1.0/token"
-        query = "grant_type=1"
-        path_query = f"{path}?{query}"
-        timestamp, signature = self._sign("GET", path_query, "", "")
+        query = {"grant_type": "1"}
+        token = ""  # No token for initial authentication
+        timestamp, signature = self._sign("GET", path, query, "", "")
         headers = {
             "client_id": self.client_id,
             "sign": signature,
             "t": timestamp,
             "sign_method": "HMAC-SHA256",
         }
-        url = f"{self.base_url}{path_query}"
+        url = f"{self.base_url}/v1.0/token?grant_type=1"
         try:
             async with session.get(url, headers=headers) as resp:
                 data = await resp.json()
@@ -154,7 +163,7 @@ class TuyaVacuumApi:
             query_str = "?" + "&".join(f"{k}={v}" for k, v in params.items())
         path_query = f"{path}{query_str}"
         body_str = json.dumps(json_body, separators=(",", ":")) if json_body else ""
-        timestamp, signature = self._sign(method.upper(), path_query, body_str, token)
+        timestamp, signature = self._sign(method.upper(), path, params, body_str, token)
         headers = {
             "client_id": self.client_id,
             "access_token": token,
