@@ -166,31 +166,51 @@ class TuyaVacuumApi:
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Signed request to Tuya API (uses _sign)."""
+        """Signed request to Tuya API.
+
+        The exact bytes sent on the wire must equal the bytes that were hashed
+        into the signature. aiohttp's ``json=`` serialises with default
+        separators (spaces after ':' and ','), which does NOT match the compact
+        string we sign, and Tuya then answers "sign invalid". We therefore
+        serialise once, sign those bytes, and send them via ``data=``.
+        """
         token = await self._ensure_token()
         session = await self._get_session()
-        # Build path_query for signature (including query string if present)
-        query_str = ""
-        if params:
-            query_str = "?" + "&".join(f"{k}={v}" for k, v in params.items())
-        path_query = f"{path}{query_str}"
-        body_str = json.dumps(json_body, separators=(",", ":")) if json_body else ""
-        timestamp, signature = self._sign(method.upper(), path, params, body_str, token)
+
+        body_str = (
+            json.dumps(json_body, separators=(",", ":"), ensure_ascii=False)
+            if json_body is not None
+            else ""
+        )
+        # Sign the same query the server will see (sorted, URL-encoded).
+        sign_params = {k: str(v) for k, v in (params or {}).items() if v is not None}
+        timestamp, signature = self._sign(
+            method.upper(), path, sign_params, body_str, token
+        )
+
         headers = {
             "client_id": self.client_id,
             "access_token": token,
             "sign": signature,
             "t": timestamp,
             "sign_method": "HMAC-SHA256",
+            "lang": "en",
             "Content-Type": "application/json",
         }
+
         url = f"{self.base_url}{path}"
-        async with session.request(method, url, headers=headers, params=params, json=json_body) as resp:
+        async with session.request(
+            method,
+            url,
+            headers=headers,
+            params=params or None,
+            data=body_str.encode("utf-8") if body_str else None,
+        ) as resp:
             try:
                 data = await resp.json()
             except Exception:  # pylint: disable=broad-except
                 text = await resp.text()
-                _LOGGER.error("Non‑JSON response from %s: %s", path, text[:200])
+                _LOGGER.error("Non-JSON response from %s: %s", path, text[:200])
                 raise
         if not data.get("success"):
             _LOGGER.warning("API call %s failed: %s", path, data.get("msg"))

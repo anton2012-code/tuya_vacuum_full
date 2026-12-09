@@ -35,15 +35,25 @@ STATIC_PATH = f"/{DOMAIN}_static"
 
 
 async def _register_static_and_panel(hass: HomeAssistant) -> None:
-    """Serve the panel directory and register the sidebar iframe panel."""
+    """Serve the panel directory and register the sidebar iframe panel.
+
+    Must run after the ``frontend`` component is set up, otherwise
+    async_register_built_in_panel fails with "Component frontend is not
+    configured". We therefore depend on HA finishing startup.
+    """
+    from homeassistant.components import frontend
+
+    static_ok = False
     try:
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_PATH, str(PANEL_DIR), False)]
         )
+        static_ok = True
     except Exception as exc:  # noqa: BLE001
         _LOGGER.warning("Static path registration failed: %s", exc)
 
-    from homeassistant.components import frontend
+    if not static_ok:
+        return
 
     try:
         frontend.async_register_built_in_panel(
@@ -55,14 +65,14 @@ async def _register_static_and_panel(hass: HomeAssistant) -> None:
             config={"url": f"{STATIC_PATH}/index.html"},
             require_admin=False,
         )
+        _LOGGER.info("Panel '%s' registered at /%s", PANEL_TITLE, PANEL_URL)
     except Exception as exc:  # noqa: BLE001
-        _LOGGER.warning("Panel registration failed: %s", exc)
+        _LOGGER.error("Panel registration failed: %s", exc)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Register the panel at startup so it exists even before setup completes."""
+    """Prepare the integration."""
     hass.data.setdefault(DOMAIN, {})
-    await _register_static_and_panel(hass)
     return True
 
 
@@ -89,6 +99,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await async_setup_services(hass, entry)
+
+    # Panels require the frontend to be ready; register once HA has started.
+    async def _deferred_panel(_event=None) -> None:
+        if hass.data.setdefault(DOMAIN, {}).get("_panel_registered"):
+            return
+        hass.data[DOMAIN]["_panel_registered"] = True
+        await _register_static_and_panel(hass)
+
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+
+    if hass.is_running:
+        await _deferred_panel()
+    else:
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _deferred_panel)
+
     return True
 
 

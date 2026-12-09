@@ -60,27 +60,43 @@ class TuyaVacuumCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @staticmethod
     def _extract_position(status: list[dict[str, Any]]) -> dict[str, Any]:
-        """Extract X/Y/heading from DP status list."""
-        result: dict[str, Any] = {"x": None, "y": None, "heading": None}
-        for dp in status:
-            code = dp.get("code", "")
-            value = dp.get("value")
-            if code in ("mapPos", "position", "pos"):
-                if isinstance(value, dict):
-                    result.update(value)
-                elif isinstance(value, str):
-                    try:
-                        import json
+        """Extract pose/geometry from the DP list.
 
-                        result.update(json.loads(value))
-                    except (ValueError, TypeError):
-                        pass
-            lower = code.lower()
-            if "x" == lower or lower.endswith("_x"):
+        This device (Tuvio TR04MLBB / firmware 2.6.98) does NOT expose
+        position_x / position_y DPs. Geometry travels inside the raw
+        ``command_trans`` DP as an ``aa``-framed packet of i16 millimetre
+        points, so it is decoded with :mod:`pose`.
+        """
+        from .pose import parse_pose
+
+        result: dict[str, Any] = {
+            "x": None,
+            "y": None,
+            "heading": None,
+            "points": [],
+            "source": None,
+        }
+        dps = {d.get("code"): d.get("value") for d in status}
+
+        frame = parse_pose(dps.get("command_trans") or "")
+        if frame:
+            result.update({
+                "x": frame["center"]["x"],
+                "y": frame["center"]["y"],
+                "points": frame["points"],
+                "bbox": frame["bbox"],
+                "source": "command_trans",
+            })
+            return result
+
+        # Fallback for other firmwares that do expose explicit position DPs.
+        for code, value in dps.items():
+            lower = str(code).lower()
+            if lower in ("position_x", "pos_x"):
                 result["x"] = value
-            elif "y" == lower or lower.endswith("_y"):
+            elif lower in ("position_y", "pos_y"):
                 result["y"] = value
-            elif "head" in lower or "angle" in lower:
+            elif lower in ("heading", "angle", "pos_angle"):
                 result["heading"] = value
         return result
 

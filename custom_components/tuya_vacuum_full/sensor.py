@@ -55,9 +55,22 @@ class TuyaVacuumPositionSensor(SensorEntity):
         if x is None or y is None:
             return "unknown"
         heading = pos.get("heading")
-        return f"X:{x} Y:{y} H:{0 if heading is None else heading}°"
+        if heading is None:
+            return f"X:{x} Y:{y}"
+        return f"X:{x} Y:{y} H:{heading}°"
 
     @property
     def extra_state_attributes(self) -> dict:
         pos = (self._coordinator.data or {}).get("position", {})
-        return {"x": pos.get("x"), "y": pos.get("y"), "heading": pos.get("heading")}
+        attrs = {
+            "x": pos.get("x"),
+            "y": pos.get("y"),
+            "heading": pos.get("heading"),
+            "source": pos.get("source"),
+        }
+        if pos.get("bbox"):
+            attrs["bbox"] = pos["bbox"]
+            attrs["units"] = "mm"
+        if pos.get("points"):
+            attrs["points"] = pos["points"]
+        return attrs
