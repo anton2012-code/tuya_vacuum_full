@@ -25,6 +25,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     await coordinator.async_fetch_map_archive()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {"api": api, "coordinator": coordinator}
+    # expose API via entry.runtime_data for services
+    entry.runtime_data = type('RuntimeData', (), {})()
+    entry.runtime_data.api = api
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     from .services import async_setup_services
     await async_setup_services(hass, entry)

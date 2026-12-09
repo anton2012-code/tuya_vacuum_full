@@ -5,95 +5,65 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResult
 
-from .api import TuyaVacuumApi
+from .const import (
+    DOMAIN,
+    CONF_CLIENT_ID,
+    CONF_CLIENT_SECRET,
+    CONF_REGION,
+    CONF_DEVICE_ID,
+    CONF_MAP_SCALE,
+    CONF_TRACK_POSITION,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
-DOMAIN = "tuya_vacuum_full"
 
-# Поля для UI конфигурации
-DATA_SCHEMA = vol.Schema(
-    {
-        vol.Required("client_id"): str,
-        vol.Required("client_secret"): str,
-        vol.Optional("region", default="EU"): str,
-        vol.Required("device_id"): str,
-        vol.Optional("map_scale", default=1.0): float,
-        vol.Optional("track_position", default=True): bool,
-    }
-)
-
-
-class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Tuya Vacuum (Full)."""
+class TuyaVacuumConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for the integration."""
 
     VERSION = 1
 
-    @staticmethod
-    @callback
-    def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
-    ) -> "OptionsFlowHandler":
-        """Get the options flow for this handler."""
-        return OptionsFlowHandler(config_entry)
-
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
-        """Handle the initial step."""
-        errors: dict[str, str] = {}
-
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+        """Show the form to the user and process input."""
         if user_input is not None:
+            # Try a quick authentication to surface credential errors early.
+            from .api import TuyaVacuumApi
+
+            api = TuyaVacuumApi(
+                user_input[CONF_CLIENT_ID],
+                user_input[CONF_CLIENT_SECRET],
+                user_input.get(CONF_REGION, "EU"),
+                user_input.get(CONF_DEVICE_ID),
+            )
             try:
-                # Инициализируем API и пытаемся получить токен/информацию об устройстве
-                api = TuyaVacuumApi(
-                    client_id=user_input["client_id"],
-                    client_secret=user_input["client_secret"],
-                    region=user_input["region"],
-                    device_id=user_input["device_id"],
-                )
                 await api.async_authenticate()
-
-                # Создаем запись конфигурации
-                return self.async_create_entry(
-                    title="Tuya Vacuum (Full)", data=user_input
-                )
-
             except Exception as exc:  # pylint: disable=broad-except
-                _LOGGER.exception("Unexpected exception: %s", exc)
-                errors["base"] = "cannot_connect"
+                _LOGGER.error("Config flow authentication failed: %s", exc)
+                return self.async_show_form(
+                    step_id="user",
+                    data_schema=self._step_schema(),
+                    errors={"base": "auth"},
+                )
+            finally:
+                await api.close()
 
-        return self.async_show_form(
-            step_id="user", data_schema=DATA_SCHEMA, errors=errors
-        )
+            return self.async_create_entry(title="Tuya Vacuum", data=user_input)
 
+        return self.async_show_form(step_id="user", data_schema=self._step_schema())
 
-class OptionsFlowHandler(config_entries.OptionsFlow):
-    """Handle options flow for Tuya Vacuum (Full)."""
-
-    # Используем встроенное self.config_entry (не присваиваем вручную!)
-
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
-        """Manage the options."""
-        if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-
-        return self.async_show_form(
-            step_id="init", data_schema=self.config_entry.options and
-            vol.Schema({
-                vol.Optional(
-                    "map_scale",
-                    default=self.config_entry.options.get("map_scale", 1.0),
-                ): float,
-                vol.Optional(
-                    "track_position",
-                    default=self.config_entry.options.get("track_position", True),
-                ): bool,
-            })
+    def _step_schema(self) -> vol.Schema:
+        """Return the schema for the user step."""
+        return vol.Schema(
+            {
+                vol.Required(CONF_CLIENT_ID): str,
+                vol.Required(CONF_CLIENT_SECRET): str,
+                vol.Required(CONF_REGION, default="EU"): vol.In(["EU", "US", "CN", "IN"]),
+                vol.Required(CONF_DEVICE_ID): str,
+                vol.Optional(CONF_MAP_SCALE, default=0.05): vol.Coerce(float),
+                vol.Optional(CONF_TRACK_POSITION, default=True): bool,
+            }
         )

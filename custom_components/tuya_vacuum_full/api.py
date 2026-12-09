@@ -1,7 +1,7 @@
+# -*- coding: utf-8 -*-
 """API client for Tuya Vacuum (Full)."""
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import hmac
 import json
@@ -33,8 +33,8 @@ class TuyaVacuumApi:
         device_id: str | None = None,
     ) -> None:
         """Initialize the API client."""
-        self.client_id = client_id
-        self.client_secret = client_secret
+        self.client_id = client_id.strip()
+        self.client_secret = client_secret.strip()
         self.region = region.upper()
         self.device_id = device_id
         self.base_url = REGION_ENDPOINTS.get(self.region, REGION_ENDPOINTS["EU"])
@@ -55,47 +55,58 @@ class TuyaVacuumApi:
             await self._session.close()
 
     # ------------------------------------------------------------------
+    # Signature helper – mirrors the logic from tuya_vacuum_map_cloud
+    # ------------------------------------------------------------------
+    def _sign(self, method: str, path_query: str, body: str, token: str) -> tuple[str, str]:
+        """Create Tuya signature and timestamp.
+
+        The string to sign is:
+            client_id + token (if any) + timestamp + "\n" + method + "\n" +
+            SHA256(body) + "\n\n" + path_query
+        """
+        timestamp = str(int(time.time() * 1000))
+        content_hash = hashlib.sha256(body.encode()).hexdigest()
+        string_to_sign = f"{method}\n{content_hash}\n\n{path_query}"
+        message = f"{self.client_id}{token or ''}{timestamp}{string_to_sign}"
+        signature = hmac.new(self.client_secret.encode(), message.encode(), hashlib.sha256).hexdigest().upper()
+        return timestamp, signature
+
+    # ------------------------------------------------------------------
     # Auth
     # ------------------------------------------------------------------
     async def async_authenticate(self) -> None:
-        """Authenticate and obtain access token."""
+        """Authenticate and obtain access token (GET /v1.0/token)."""
         session = await self._get_session()
-        timestamp = str(int(time.time() * 1000))
-        url = f"{self.base_url}/v1.0/token?grant_type=1"
-        # Tuya sign: HMAC-SHA256 of client_id + timestamp (+ access_token) with client_secret
-        sign_str = f"{self.client_id}{timestamp}"
-        signature = hmac.new(
-            self.client_secret.encode(), sign_str.encode(), hashlib.sha256
-        ).hexdigest().upper()
-
+        path = "/v1.0/token"
+        query = "grant_type=1"
+        path_query = f"{path}?{query}"
+        timestamp, signature = self._sign("GET", path_query, "", "")
         headers = {
             "client_id": self.client_id,
             "sign": signature,
             "t": timestamp,
             "sign_method": "HMAC-SHA256",
         }
-
+        url = f"{self.base_url}{path_query}"
         try:
             async with session.get(url, headers=headers) as resp:
                 data = await resp.json()
         except Exception as exc:  # pylint: disable=broad-except
             _LOGGER.error("Authentication request failed: %s", exc)
             raise
-
         if not data.get("success"):
             msg = data.get("msg", "unknown error")
             _LOGGER.error("Authentication failed: %s", msg)
             raise RuntimeError(f"Tuya authentication failed: {msg}")
-
         result = data.get("result", {})
         self.access_token = result.get("access_token")
         self.refresh_token = result.get("refresh_token")
-        expires_in = result.get("expire_time", 3600)
+        expires_in = int(result.get("expire_time", 3600))
         self.token_expiry = time.time() + expires_in - 60
-        _LOGGER.debug("Authenticated with Tuya Cloud, token expires in %ss", expires_in)
+        _LOGGER.debug("Authenticated, token expires in %s seconds", expires_in)
 
     async def _ensure_token(self) -> str:
-        """Ensure valid token; refresh if near expiry."""
+        """Ensure a valid access token; refresh if needed."""
         if self.access_token is None or time.time() >= self.token_expiry:
             if self.refresh_token:
                 await self._refresh_token()
@@ -104,30 +115,27 @@ class TuyaVacuumApi:
         return self.access_token or ""
 
     async def _refresh_token(self) -> None:
-        """Refresh access token using refresh_token."""
+        """Refresh access token using refresh_token (GET /v1.0/token/{refresh_token})."""
         session = await self._get_session()
-        timestamp = str(int(time.time() * 1000))
-        url = f"{self.base_url}/v1.0/token/{self.refresh_token}"
-        sign_str = f"{self.client_id}{timestamp}"
-        signature = hmac.new(
-            self.client_secret.encode(), sign_str.encode(), hashlib.sha256
-        ).hexdigest().upper()
+        path = f"/v1.0/token/{self.refresh_token}"
+        timestamp, signature = self._sign("GET", path, "", "")
         headers = {
             "client_id": self.client_id,
             "sign": signature,
             "t": timestamp,
             "sign_method": "HMAC-SHA256",
         }
+        url = f"{self.base_url}{path}"
         async with session.get(url, headers=headers) as resp:
             data = await resp.json()
         if not data.get("success"):
-            _LOGGER.warning("Token refresh failed, doing full auth")
+            _LOGGER.warning("Token refresh failed, falling back to full auth")
             await self.async_authenticate()
             return
         result = data.get("result", {})
         self.access_token = result.get("access_token")
         self.refresh_token = result.get("refresh_token", self.refresh_token)
-        expires_in = result.get("expire_time", 3600)
+        expires_in = int(result.get("expire_time", 3600))
         self.token_expiry = time.time() + expires_in - 60
 
     async def _request(
@@ -137,28 +145,16 @@ class TuyaVacuumApi:
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Signed request to Tuya API."""
+        """Signed request to Tuya API (uses _sign)."""
         token = await self._ensure_token()
         session = await self._get_session()
-        timestamp = str(int(time.time() * 1000))
-
-        # Build query string for signing
-        query = ""
+        # Build path_query for signature (including query string if present)
+        query_str = ""
         if params:
-            query = "&".join(f"{k}={v}" for k, v in params.items())
-
-        # For signature, Tuya uses:
-        # path + query + body_hash
+            query_str = "?" + "&".join(f"{k}={v}" for k, v in params.items())
+        path_query = f"{path}{query_str}"
         body_str = json.dumps(json_body, separators=(",", ":")) if json_body else ""
-        body_hash = hashlib.sha256(body_str.encode()).hexdigest()
-        sign_str = f"{method.upper()}\n{body_hash}\n\n{path}"
-        if query:
-            sign_str = f"{method.upper()}\n{body_hash}\n\n{path}?{query}"
-        sign_str = f"{self.client_id}{timestamp}{sign_str}"
-        signature = hmac.new(
-            self.client_secret.encode(), sign_str.encode(), hashlib.sha256
-        ).hexdigest().upper()
-
+        timestamp, signature = self._sign(method.upper(), path_query, body_str, token)
         headers = {
             "client_id": self.client_id,
             "access_token": token,
@@ -167,16 +163,13 @@ class TuyaVacuumApi:
             "sign_method": "HMAC-SHA256",
             "Content-Type": "application/json",
         }
-
         url = f"{self.base_url}{path}"
-        async with session.request(
-            method, url, headers=headers, params=params, json=json_body
-        ) as resp:
+        async with session.request(method, url, headers=headers, params=params, json=json_body) as resp:
             try:
                 data = await resp.json()
             except Exception:  # pylint: disable=broad-except
                 text = await resp.text()
-                _LOGGER.error("Non-JSON response from %s: %s", path, text[:200])
+                _LOGGER.error("Non‑JSON response from %s: %s", path, text[:200])
                 raise
         if not data.get("success"):
             _LOGGER.warning("API call %s failed: %s", path, data.get("msg"))
@@ -193,24 +186,21 @@ class TuyaVacuumApi:
         return data.get("result", [])
 
     # ------------------------------------------------------------------
-    # Send command
+    # Send command (POST /v1.0/devices/{device_id}/commands)
     # ------------------------------------------------------------------
-    async def send_command(
-        self, device_id: str, payload: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Send a command to the device.
-
-        POST /v1.0/devices/{device_id}/commands
-        """
-        _LOGGER.debug("Sending command to %s: %s", device_id, payload)
+    async def send_command(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Send a command to the vacuum using its configured device_id."""
+        if not self.device_id:
+            raise RuntimeError("device_id not set for command dispatch")
+        _LOGGER.debug("Sending command %s", payload)
         data = await self._request(
             "POST",
-            f"/v1.0/devices/{device_id}/commands",
+            f"/v1.0/devices/{self.device_id}/commands",
             json_body={"commands": [payload]},
         )
         if not data.get("success"):
             msg = data.get("msg", "unknown error")
-            _LOGGER.error("Command failed for %s: %s", device_id, msg)
+            _LOGGER.error("Command failed: %s", msg)
             raise RuntimeError(f"Command failed: {msg}")
         return data.get("result", {})
 
@@ -225,7 +215,6 @@ class TuyaVacuumApi:
             start_time = int((time.time() - 30 * 86400) * 1000)
         if end_time is None:
             end_time = int(time.time() * 1000)
-
         params = {
             "device_id": self.device_id,
             "file_type": "collect_recode",
@@ -279,10 +268,8 @@ class TuyaVacuumApi:
                 return bytes(output)
             output += data[i : i + literal_len]
             i += literal_len
-
             if i >= n:
                 break
-
             if i + 2 > n:
                 return bytes(output)
             offset = data[i] | (data[i + 1] << 8)
@@ -308,7 +295,6 @@ class TuyaVacuumApi:
                 output.append(output[pos])
                 pos += 1
         return bytes(output)
-
 
 # ----------------------------------------------------------------------
 # Metadata parsing helper
