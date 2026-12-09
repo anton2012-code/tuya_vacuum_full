@@ -20,29 +20,35 @@ SERVICE_EDIT_MAP = "edit_map"
 
 async def async_setup_services(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Register services for the integration."""
-    api = entry.runtime_data.api
+    runtime = hass.data[DOMAIN].get(entry.entry_id, {})
+    api = runtime.get("api")
 
     async def async_handle_start_clean(call: ServiceCall) -> ServiceResponse:
+        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
         if api:
             await api.send_command({"code": "start_clean", "value": True})
         return {"success": True}
 
     async def async_handle_stop_clean(call: ServiceCall) -> ServiceResponse:
+        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
         if api:
             await api.send_command({"code": "stop_clean", "value": True})
         return {"success": True}
 
     async def async_handle_pause_clean(call: ServiceCall) -> ServiceResponse:
+        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
         if api:
             await api.send_command({"code": "pause_clean", "value": True})
         return {"success": True}
 
     async def async_handle_resume_clean(call: ServiceCall) -> ServiceResponse:
+        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
         if api:
             await api.send_command({"code": "resume_clean", "value": True})
         return {"success": True}
 
     async def async_handle_locate(call: ServiceCall) -> ServiceResponse:
+        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
         if api:
             await api.send_command({"code": "find_me", "value": True})
         return {"success": True}
