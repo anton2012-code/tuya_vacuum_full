@@ -1,11 +1,12 @@
 {
   "domain": "tuya_vacuum_full",
   "name": "Tuya Vacuum (Full)",
-  "version": "1.0.0",
-  "codeowners": ["@YourGitHubUser"],
+  "version": "1.1.0",
+  "codeowners": ["@anton2012-code"],
   "config_flow": true,
   "iot_class": "cloud_polling",
   "requirements": ["Pillow>=10.0.0"],
-  "dependencies": [],
-  "documentation": "https://github.com/YourRepo/tuya_vacuum_full"
+  "dependencies": ["http", "frontend"],
+  "documentation": "https://github.com/anton2012-code/tuya_vacuum_full",
+  "issue_tracker": "https://github.com/anton2012-code/tuya_vacuum_full/issues"
 }

@@ -31,12 +31,14 @@ class TuyaVacuumApi:
         client_secret: str,
         region: str = "EU",
         device_id: str | None = None,
+        app_code: str = "",
     ) -> None:
         """Initialize the API client."""
         self.client_id = client_id.strip()
         self.client_secret = client_secret.strip()
         self.region = region.upper()
         self.device_id = device_id
+        self.app_code = (app_code or "").strip()
         self.base_url = REGION_ENDPOINTS.get(self.region, REGION_ENDPOINTS["EU"])
         self.access_token: str | None = None
         self.refresh_token: str | None = None
@@ -84,11 +86,22 @@ class TuyaVacuumApi:
     # Auth
     # ------------------------------------------------------------------
     async def async_authenticate(self) -> None:
-        """Authenticate and obtain access token (GET /v1.0/token)."""
+        """Authenticate and obtain access token (GET /v1.0/token).
+
+        If an app login code is configured, a *user-scoped* token is requested
+        (required by the sweeper map endpoints). Tuya requires query params in
+        sorted order inside the signed string, so "code" precedes "grant_type".
+        """
+        from urllib.parse import quote
+
         session = await self._get_session()
         path = "/v1.0/token"
-        query = {"grant_type": "1"}
-        token = ""  # No token for initial authentication
+        if self.app_code:
+            query = {"code": self.app_code, "grant_type": "1"}
+            url = f"{self.base_url}/v1.0/token?code={quote(self.app_code, safe='')}&grant_type=1"
+        else:
+            query = {"grant_type": "1"}
+            url = f"{self.base_url}/v1.0/token?grant_type=1"
         timestamp, signature = self._sign("GET", path, query, "", "")
         headers = {
             "client_id": self.client_id,
@@ -96,7 +109,6 @@ class TuyaVacuumApi:
             "t": timestamp,
             "sign_method": "HMAC-SHA256",
         }
-        url = f"{self.base_url}/v1.0/token?grant_type=1"
         try:
             async with session.get(url, headers=headers) as resp:
                 data = await resp.json()

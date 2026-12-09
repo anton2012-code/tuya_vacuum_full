@@ -3,20 +3,24 @@
     "step": {
       "user": {
         "title": "Tuya Vacuum (Full)",
-        "description": "Enter your Tuya Cloud credentials to connect your vacuum.",
+        "description": "РЈС‡С‘С‚РЅС‹Рµ РґР°РЅРЅС‹Рµ РїСЂРѕРµРєС‚Р° Tuya Cloud. РљРѕРґ РїСЂРёР»РѕР¶РµРЅРёСЏ РЅСѓР¶РµРЅ РґР»СЏ РїРѕР»СѓС‡РµРЅРёСЏ РєР°СЂС‚.",
         "data": {
           "client_id": "Client ID",
           "client_secret": "Client Secret",
-          "region": "Data Center Region",
+          "region": "Р РµРіРёРѕРЅ",
           "device_id": "Device ID",
-          "map_scale": "Map Scale (meters per pixel)",
-          "track_position": "Track real-time position"
+          "app_code": "РљРѕРґ РїСЂРёР»РѕР¶РµРЅРёСЏ (SmartLife/Tuya)",
+          "map_scale": "РњР°СЃС€С‚Р°Р± РєР°СЂС‚С‹",
+          "track_position": "РћС‚СЃР»РµР¶РёРІР°С‚СЊ РїРѕР·РёС†РёСЋ"
         }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to Tuya Cloud",
-      "invalid_auth": "Invalid Client ID or Client Secret"
+      "invalid_auth": "РќРµ СѓРґР°Р»РѕСЃСЊ Р°РІС‚РѕСЂРёР·РѕРІР°С‚СЊСЃСЏ РІ Tuya Cloud. РџСЂРѕРІРµСЂСЊС‚Рµ Client ID / Secret / РєРѕРґ РїСЂРёР»РѕР¶РµРЅРёСЏ."
+    },
+    "abort": {
+      "already_configured": "Р­С‚Рѕ СѓСЃС‚СЂРѕР№СЃС‚РІРѕ СѓР¶Рµ РЅР°СЃС‚СЂРѕРµРЅРѕ."
     }
   }
 }
+

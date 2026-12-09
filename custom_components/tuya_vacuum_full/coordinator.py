@@ -27,22 +27,26 @@ class TuyaVacuumCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         hass: HomeAssistant,
         api: TuyaVacuumApi,
         device_id: str,
+        track_position: bool = True,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
             hass,
             _LOGGER,
             name="tuya_vacuum_full",
-            update_interval=DEFAULT_SCAN_INTERVAL,
+            update_interval=DEFAULT_SCAN_INTERVAL if track_position else None,
         )
         self.api = api
         self.device_id = device_id
+        self.track_position = track_position
         self.maps: list[dict[str, Any]] = []
         self.latest_map_bytes: bytes | None = None
         self.latest_meta: dict[str, Any] | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Poll device status for position/heading."""
+        if not self.track_position:
+            return {"status": [], "position": {"x": None, "y": None, "heading": None}}
         try:
             status = await self.api.get_device_status()
         except Exception as exc:  # pylint: disable=broad-except

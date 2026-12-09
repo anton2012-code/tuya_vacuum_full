@@ -1,4 +1,25 @@
 {
-  "title": "Tuya Vacuum (Full)",
-  "description": "Full feature integration for Tuya robot vacuum."
+  "config": {
+    "step": {
+      "user": {
+        "title": "Tuya Vacuum (Full)",
+        "description": "Учётные данные проекта Tuya Cloud. Код приложения нужен для получения карт.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret",
+          "region": "Регион",
+          "device_id": "Device ID",
+          "app_code": "Код приложения (SmartLife/Tuya)",
+          "map_scale": "Масштаб карты",
+          "track_position": "Отслеживать позицию"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Не удалось авторизоваться в Tuya Cloud. Проверьте Client ID / Secret / код приложения."
+    },
+    "abort": {
+      "already_configured": "Это устройство уже настроено."
+    }
+  }
 }

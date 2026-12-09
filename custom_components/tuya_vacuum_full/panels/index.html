@@ -3,174 +3,186 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Tuvio Vacuum Map</title>
+<title>Tuvio Vacuum</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif; background: #f5f5f5; color: #333; }
-  .header { background: #03a9f4; color: white; padding: 16px 24px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-  .header h1 { font-size: 18px; font-weight: 600; margin: 0; }
-  .status-badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-top: 2px; }
-  .status-online { background: #4caf50; color: white; }
-  .status-offline { background: #f44336; color: white; }
-  .content { flex: 1; padding: 24px; display: flex; align-items: center; justify-content: center; background: #f5f5f5; }
-  .map-box { width: 80%; height: 80vh; background: #fff; border: 2px dashed #ccc; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #666; font-size: 18px; }
-  .map-box .robot { font-size: 64px; margin-bottom: 16px; }
-  .controls { padding: 16px 24px; background: #fff; border-top: 1px solid #e0e0e0; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .btn { padding: 10px 20px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 8px; }
-  .btn-primary { background: #03a9f4; color: white; }
-  .btn-primary:hover { background: #0288d1; }
-  .btn-success { background: #4caf50; color: white; }
-  .btn-success:hover { background: #388e3c; }
-  .btn-danger { background: #f44336; color: white; }
-  .btn-danger:hover { background: #d32f2f; }
-  .btn-secondary { background: #757575; color: white; }
-  .btn-secondary:hover { background: #616161; }
-  .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-  .spinner { width: 24px; height: 24px; border: 3px solid #f3f3f3; border-top: 3px solid #03a9f4; border-radius: 50%; animation: spin 1s linear infinite; }
-  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #111318; color: #e6e6e6; }
+  .wrap { display: flex; flex-direction: column; height: 100%; }
+  .head { padding: 18px 24px 8px; display: flex; align-items: baseline; gap: 12px; }
+  .head h1 { font-size: 22px; font-weight: 600; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #333; color: #bbb; }
+  .pill.ok { background: #1b5e20; color: #b9f6ca; }
+  .pill.bad { background: #5c1a1a; color: #ffb3b3; }
+  .grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; padding: 12px 24px 8px; min-height: 0; }
+  .map { background: #1a1d24; border-radius: 12px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .map img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+  .map .empty { color: #666; text-align: center; font-size: 14px; line-height: 1.6; }
+  .map .empty b { display: block; font-size: 40px; margin-bottom: 8px; }
+  .stat { position: absolute; left: 12px; bottom: 12px; background: rgba(0,0,0,.55); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .card { background: #1a1d24; border-radius: 12px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8b93a1; margin-bottom: 10px; }
+  .row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+  .row span:first-child { color: #8b93a1; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { padding: 10px 12px; border: 0; border-radius: 8px; background: #2a2f3a; color: #e6e6e6; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter .15s; }
+  button:hover { filter: brightness(1.25); }
+  button.primary { background: #1976d2; }
+  button.danger { background: #c62828; }
+  button.wide { grid-column: span 2; }
+  footer { padding: 0 24px 14px; font-size: 12px; color: #6b7280; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<div class="header">
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20,7H4C2.8,7,2,7.8,2,9v11c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V9C22,7.8,21.2,7,20,7z M20,17H4v-6l3.5-3.5l1.5,1.5L10,12l1.5-1.5L12,9l1.5,1.5L16,11L20,17z"/></svg>
-  <div>
-    <h1>Tuvio Vacuum Map</h1>
-    <span class="status-badge status-offline" id="ws-status">Не подключено</span>
+<div class="wrap">
+  <div class="head">
+    <h1>Tuvio Vacuum</h1>
+    <span class="pill" id="conn">соединение…</span>
+    <span class="pill" id="dev">—</span>
   </div>
-</div>
 
-<div class="content">
-  <div class="map-box">
-    <div class="robot">🧹</div>
-    <div id="map-status">Карта не загружена</div>
-    <div style="font-size: 12px; margin-top: 8px;">Нажмите «Обновить карту» для загрузки</div>
+  <div class="grid">
+    <div class="map">
+      <img id="map-img" alt="" style="display:none" />
+      <div class="empty" id="map-empty"><b>🧹</b>Карта не загружена<br /><span style="font-size:12px">нажмите «Дамп ДП» или начните уборку</span></div>
+      <div class="stat" id="map-stat" style="display:none"></div>
+    </div>
+
+    <div class="side">
+      <div class="card">
+        <h2>Состояние</h2>
+        <div class="row"><span>Статус</span><span id="s-status">—</span></div>
+        <div class="row"><span>Батарея</span><span id="s-batt">—</span></div>
+        <div class="row"><span>Режим</span><span id="s-mode">—</span></div>
+        <div class="row"><span>Всасывание</span><span id="s-fan">—</span></div>
+        <div class="row"><span>Вода</span><span id="s-water">—</span></div>
+        <div class="row"><span>Неисправность</span><span id="s-fault">—</span></div>
+      </div>
+      <div class="card">
+        <h2>Управление</h2>
+        <div class="btns">
+          <button class="primary wide" data-svc="start_clean">▶ Начать уборку</button>
+          <button data-svc="pause_clean">⏸ Пауза</button>
+          <button data-svc="stop_clean">⏹ Стоп</button>
+          <button data-svc="locate">🔍 Найти</button>
+          <button data-svc="resume_clean">↻ Продолжить</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Отладка</h2>
+        <div class="btns">
+          <button class="wide" id="btn-refresh">↺ Обновить статус</button>
+          <button class="wide" id="btn-dump">Скачать дамп ДП (JSON)</button>
+        </div>
+      </div>
+    </div>
   </div>
-</div>
-
-<div class="controls">
-  <button class="btn btn-primary" id="btn-start" onclick="sendCommand('start_clean')"><span>▶</span> Начать уборку</button>
-  <button class="btn btn-danger" id="btn-stop" onclick="sendCommand('stop_clean')"><span>⏹</span> Стоп</button>
-  <button class="btn btn-secondary" id="btn-pause" onclick="sendCommand('pause_clean')"><span>⏸</span> Пауза</button>
-  <button class="btn btn-secondary" id="btn-resume" onclick="sendCommand('resume_clean')"><span>▶</span> Возобновить</button>
-  <button class="btn btn-primary" id="btn-locate" onclick="sendCommand('locate')"><span>🔍</span> Найти робота</button>
-  <button class="btn btn-secondary" id="btn-home" onclick="sendCommand('return_home')"><span>🏠</span> На базу</button>
+  <footer id="foot">—</footer>
 </div>
 
 <script>
-const WS_URL = 'ws://' + window.location.host + '/api/websocket';
-const WS_URL_SECURE = 'wss://' + window.location.host + '/api/websocket';
-const API_URL = window.location.origin + '/api';
+const BASE = new URL('.', window.location.href).href;   // static panel dir
+const API = window.location.origin + '/api/';
 
-let ws = null;
-let accessToken = null;
-let messageId = 0;
+const $ = (id) => document.getElementById(id);
+let hass = null;
 
-async function getAccessToken() {
+// The panel runs in an iframe inside HA. The parent window holds the
+// authenticated `hass` object; use it when available.
+window.addEventListener('message', (ev) => { if (ev.data && ev.data.hass) attach(ev.data.hass); });
+
+function findHass() {
   try {
-    const response = await fetch(API_URL + '/auth/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'grant_type=authorization_code&code=' + (localStorage.getItem('ha_access_code') || '') + '&client_id=' + window.location.origin
-    });
-    if (response.ok) {
-      const data = await response.json();
-      accessToken = data.access_token;
-      return accessToken;
+    const p = window.parent;
+    if (p && p.hass) return p.hass;
+    if (p && p.document && p.document.querySelector('home-assistant')) {
+      const ha = p.document.querySelector('home-assistant');
+      if (ha && ha.hass) return ha.hass;
     }
-  } catch (e) {
-    console.log('Token exchange failed:', e);
-  }
+  } catch (e) { /* cross-origin */ }
   return null;
 }
 
-function connectWS() {
-  if (ws && ws.readyState === WebSocket.OPEN) return;
-
-  const url = window.location.protocol === 'https:' ? WS_URL_SECURE : WS_URL;
-  ws = new WebSocket(url);
-
-  ws.onopen = () => {
-    console.log('WebSocket connected');
-    document.getElementById('ws-status').textContent = 'Подключено';
-    document.getElementById('ws-status').className = 'status-badge status-online';
-    if (accessToken) {
-      ws.send(JSON.stringify({ id: ++messageId, type: 'auth', access_token: accessToken }));
-    } else {
-      getAccessToken().then(tok => {
-        if (tok) {
-          accessToken = tok;
-          ws.send(JSON.stringify({ id: ++messageId, type: 'auth', access_token: tok }));
-        }
-      });
-    }
-  };
-
-  ws.onmessage = (event) => {
-    const msg = JSON.parse(event.data);
-    if (msg.type === 'auth_required') {
-      if (accessToken) {
-        ws.send(JSON.stringify({ id: ++messageId, type: 'auth', access_token: accessToken }));
-      } else {
-        getAccessToken().then(tok => {
-          if (tok) { accessToken = tok; ws.send(JSON.stringify({ id: ++messageId, type: 'auth', access_token: tok })); }
-        });
-      }
-    } else if (msg.type === 'auth_ok') {
-      console.log('Authenticated');
-      ws.send(JSON.stringify({ id: ++messageId, type: 'subscribe_events', event_type: 'state_changed' }));
-    } else if (msg.type === 'event') {
-      handleEvent(msg.event);
-    } else if (msg.id && msg.success !== undefined) {
-      console.log('Command response:', msg);
-    }
-  };
-
-  ws.onclose = () => {
-    console.log('WebSocket disconnected');
-    document.getElementById('ws-status').textContent = 'Отключено';
-    document.getElementById('ws-status').className = 'status-badge status-offline';
-    setTimeout(connectWS, 3000);
-  };
-
-  ws.onerror = (err) => {
-    console.error('WebSocket error:', err);
-  };
+function attach(h) {
+  if (!h || hass) return;
+  hass = h;
+  $('conn').textContent = 'подключено';
+  $('conn').className = 'pill ok';
+  renderStatus();
+  refreshStatus();
+  setInterval(refreshStatus, 10000);
 }
 
-function handleEvent(event) {
-  const entity = event.event.data.entity_id;
-  if (!entity || !entity.startsWith('vacuum.')) return;
-  const newState = event.event.data.new_state;
-  if (!newState) return;
-  updateStatus(newState);
+function ent(id) { return hass && hass.states ? hass.states[id] : null; }
+
+function renderStatus() {
+  const vac = ent('vacuum.komnata_robot_pylesos_tuvio_tr04mlbb');
+  const a = vac ? vac.attributes : {};
+  const st = (vac && vac.state) || '—';
+  $('s-status').textContent = st;
+  $('s-batt').textContent = (ent('sensor.komnata_robot_pylesos_tuvio_tr04mlbb_battery') || {}).state || '—';
+  $('s-mode').textContent = a.cleaning_mode || st;
+  $('s-fan').textContent = a.fan_speed || '—';
+  $('s-water').textContent = (ent('select.komnata_robot_pylesos_tuvio_tr04mlbb_mopping') || {}).state || '—';
+  const fault = ent('binary_sensor.komnata_robot_pylesos_tuvio_tr04mlbb_problem');
+  $('s-fault').textContent = fault ? (fault.state === 'on' ? 'есть' : 'нет') : '—';
+  $('dev').textContent = a.friendly_name || 'Tuvio TR04MLBB';
 }
 
-function updateStatus(state) {
-  const statusText = document.getElementById('status-text');
-  const batteryText = document.getElementById('battery-text');
-  const positionText = document.getElementById('position-text');
-  statusText.textContent = state.attributes.friendly_name || 'Пылесос';
-  statusText.style.color = state.state === 'cleaning' ? '#4caf50' : '#666';
-  const battery = state.attributes.battery_left;
-  batteryText.textContent = battery !== undefined ? battery + '%' : '—';
-  const pos_x = state.attributes.position_x;
-  const pos_y = state.attributes.position_y;
-  positionText.textContent = pos_x !== undefined && pos_y !== undefined ? `X:${pos_x} Y:${pos_y}` : '—';
-}
-
-async function sendCommand(code) {
-  if (!accessToken) {
-    accessToken = await getAccessToken();
-    if (!accessToken) { alert('Необходима авторизация в Home Assistant'); return; }
+async function callService(domain, service, data) {
+  if (!hass) return;
+  try {
+    await hass.callService(domain, service, data || {});
+    $('foot').textContent = `${domain}.${service} → отправлено`;
+  } catch (e) {
+    $('foot').textContent = `Ошибка: ${e.message || e}`;
   }
-  const payload = { id: ++messageId, type: 'call_service', domain: 'tuya_vacuum_full', service: code, service_data: { device_id: 'bf3b3caa50d885e8992jln' } };
-  if (code === 'start_clean' && document.getElementById('room-select').value) {
-    payload.service_data.room_ids = [parseInt(document.getElementById('room-select').value)];
-  }
-  ws.send(JSON.stringify(payload));
 }
 
-window.addEventListener('DOMContentLoaded', () => { connectWS(); });
+async function refreshStatus() {
+  if (!hass) return;
+  try {
+    const r = await hass.callWS({ type: 'get_states' });
+    $('foot').textContent = `обновлено ${new Date().toLocaleTimeString('ru-RU')}`;
+  } catch (e) { /* ignore */ }
+  renderStatus();
+}
+
+async function dumpDps() {
+  if (!hass) { $('foot').textContent = 'Нет соединения с HA'; return; }
+  try {
+    const r = await hass.callWS({ type: 'get_states' });
+    const vac = r.filter((s) => s.entity_id.startsWith('vacuum.') || s.entity_id.includes('tuvio_tr04mlbb'));
+    const blob = new Blob([JSON.stringify(vac, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'tuya_vacuum_dps.json'; a.click();
+    URL.revokeObjectURL(url);
+    $('foot').textContent = `дамп сохранён (${vac.length} сущностей)`;
+  } catch (e) {
+    $('foot').textContent = `дамп не удался: ${e.message || e}`;
+  }
+}
+
+document.querySelectorAll('button[data-svc]').forEach((b) => {
+  b.addEventListener('click', () => callService('tuya_vacuum_full', b.dataset.svc));
+});
+$('btn-refresh').addEventListener('click', refreshStatus);
+$('btn-dump').addEventListener('click', dumpDps);
+
+(async function boot() {
+  for (let i = 0; i < 40 && !hass; i++) {
+    const h = findHass();
+    if (h) { attach(h); break; }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!hass) {
+    $('conn').textContent = 'нет доступа к HA';
+    $('conn').className = 'pill bad';
+    $('foot').textContent = 'Откройте панель из бокового меню Home Assistant.';
+  }
+})();
 </script>
 </body>
 </html>

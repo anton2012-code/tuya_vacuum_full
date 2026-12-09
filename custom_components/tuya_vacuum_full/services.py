@@ -1,14 +1,21 @@
-"""Services for Tuya Vacuum (Full)."""
+"""Services for Tuya Vacuum (Full).
+
+All service handlers resolve the API lazily from hass.data so they keep working
+across config-entry reloads and never touch entry.runtime_data (not available
+on older ConfigEntry implementations).
+"""
 from __future__ import annotations
 
 import logging
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant, ServiceCall
+
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# Service names (these will be registered as tuya_vacuum_full.<name>)
 SERVICE_START_CLEAN = "start_clean"
 SERVICE_STOP_CLEAN = "stop_clean"
 SERVICE_PAUSE_CLEAN = "pause_clean"
@@ -17,65 +24,83 @@ SERVICE_LOCATE = "locate"
 SERVICE_UPLOAD_MAP = "upload_map"
 SERVICE_EDIT_MAP = "edit_map"
 
+_ALL_SERVICES = (
+    SERVICE_START_CLEAN,
+    SERVICE_STOP_CLEAN,
+    SERVICE_PAUSE_CLEAN,
+    SERVICE_RESUME_CLEAN,
+    SERVICE_LOCATE,
+    SERVICE_UPLOAD_MAP,
+    SERVICE_EDIT_MAP,
+)
+
+
+def _api_for(hass: HomeAssistant, entry: ConfigEntry):
+    """Return the API instance for this entry, or None."""
+    return (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("api")
+
+
+async def _send(hass: HomeAssistant, entry: ConfigEntry, code: str, value: Any) -> bool:
+    api = _api_for(hass, entry)
+    if api is None:
+        _LOGGER.error("Tuya API not initialised; cannot send %s", code)
+        return False
+    try:
+        await api.send_command({"code": code, "value": value})
+        return True
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.error("Command %s failed: %s", code, exc)
+        return False
+
 
 async def async_setup_services(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Register services for the integration."""
-    runtime = hass.data[DOMAIN].get(entry.entry_id, {})
-    api = runtime.get("api")
+    """Register all integration services (idempotent)."""
+    if hass.services.has_service(DOMAIN, SERVICE_START_CLEAN):
+        return
 
-    async def async_handle_start_clean(call: ServiceCall) -> ServiceResponse:
-        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
-        if api:
-            await api.send_command({"code": "start_clean", "value": True})
-        return {"success": True}
+    async def handle_start(call: ServiceCall) -> None:
+        await _send(hass, entry, "start_clean", True)
 
-    async def async_handle_stop_clean(call: ServiceCall) -> ServiceResponse:
-        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
-        if api:
-            await api.send_command({"code": "stop_clean", "value": True})
-        return {"success": True}
+    async def handle_stop(call: ServiceCall) -> None:
+        await _send(hass, entry, "stop_clean", True)
 
-    async def async_handle_pause_clean(call: ServiceCall) -> ServiceResponse:
-        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
-        if api:
-            await api.send_command({"code": "pause_clean", "value": True})
-        return {"success": True}
+    async def handle_pause(call: ServiceCall) -> None:
+        await _send(hass, entry, "pause_clean", True)
 
-    async def async_handle_resume_clean(call: ServiceCall) -> ServiceResponse:
-        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
-        if api:
-            await api.send_command({"code": "resume_clean", "value": True})
-        return {"success": True}
+    async def handle_resume(call: ServiceCall) -> None:
+        await _send(hass, entry, "resume_clean", True)
 
-    async def async_handle_locate(call: ServiceCall) -> ServiceResponse:
-        api = hass.data[DOMAIN].get(entry.entry_id, {}).get("api")
-        if api:
-            await api.send_command({"code": "find_me", "value": True})
-        return {"success": True}
+    async def handle_locate(call: ServiceCall) -> None:
+        await _send(hass, entry, "locate", True)
 
-    async def async_handle_upload_map(call: ServiceCall) -> ServiceResponse:
-        # Placeholder – real implementation would accept an upload file.
-        return {"success": False, "message": "Not implemented"}
+    async def handle_upload(call: ServiceCall) -> None:
+        _LOGGER.warning("upload_map is not implemented yet")
+        return
 
-    async def async_handle_edit_map(call: ServiceCall) -> ServiceResponse:
-        # Placeholder – real implementation would open map editor
-        return {"success": False, "message": "Not implemented"}
+    async def handle_edit(call: ServiceCall) -> None:
+        _LOGGER.warning("edit_map is not implemented yet")
+        return
 
-    hass.services.async_register(DOMAIN, SERVICE_START_CLEAN, async_handle_start_clean)
-    hass.services.async_register(DOMAIN, SERVICE_STOP_CLEAN, async_handle_stop_clean)
-    hass.services.async_register(DOMAIN, SERVICE_PAUSE_CLEAN, async_handle_pause_clean)
-    hass.services.async_register(DOMAIN, SERVICE_RESUME_CLEAN, async_handle_resume_clean)
-    hass.services.async_register(DOMAIN, SERVICE_LOCATE, async_handle_locate)
-    hass.services.async_register(DOMAIN, SERVICE_UPLOAD_MAP, async_handle_upload_map)
-    hass.services.async_register(DOMAIN, SERVICE_EDIT_MAP, async_handle_edit_map)
+    handlers = {
+        SERVICE_START_CLEAN: handle_start,
+        SERVICE_STOP_CLEAN: handle_stop,
+        SERVICE_PAUSE_CLEAN: handle_pause,
+        SERVICE_RESUME_CLEAN: handle_resume,
+        SERVICE_LOCATE: handle_locate,
+        SERVICE_UPLOAD_MAP: handle_upload,
+        SERVICE_EDIT_MAP: handle_edit,
+    }
+    for name, handler in handlers.items():
+        hass.services.async_register(DOMAIN, name, handler)
 
 
 async def async_unload_services(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Unregister services."""
-    hass.services.async_remove(DOMAIN, "start_clean")
-    hass.services.async_remove(DOMAIN, "stop_clean")
-    hass.services.async_remove(DOMAIN, "pause_clean")
-    hass.services.async_remove(DOMAIN, "resume_clean")
-    hass.services.async_remove(DOMAIN, "locate")
-    hass.services.async_remove(DOMAIN, "upload_map")
-    hass.services.async_remove(DOMAIN, "edit_map")
+    """Remove services only when no other entry of this domain remains."""
+    other_entries = [
+        e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
+    ]
+    if other_entries:
+        return
+    for name in _ALL_SERVICES:
+        if hass.services.has_service(DOMAIN, name):
+            hass.services.async_remove(DOMAIN, name)

@@ -1,0 +1,35 @@
+start_clean:
+  name: Начать уборку
+  description: Запускает уборку (всё помещение или указанные комнаты).
+  fields:
+    room_ids:
+      name: Комнаты
+      description: Список ID комнат (необязательно).
+      required: false
+      example: "[1, 2]"
+      selector:
+        object:
+
+stop_clean:
+  name: Остановить уборку
+  description: Немедленно остановить уборку.
+
+pause_clean:
+  name: Пауза
+  description: Поставить уборку на паузу.
+
+resume_clean:
+  name: Возобновить
+  description: Продолжить приостановленную уборку.
+
+locate:
+  name: Найти робота
+  description: Подать звуковой сигнал для поиска робота.
+
+upload_map:
+  name: Загрузить карту
+  description: Загрузить изображение карты.
+
+edit_map:
+  name: Редактировать карту
+  description: Открыть редактор границ помещений.
