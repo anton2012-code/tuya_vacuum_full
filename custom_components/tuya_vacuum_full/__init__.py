@@ -33,16 +33,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     api = TuyaVacuumApi(entry.data["client_id"], entry.data["client_secret"], entry.data["region"], entry.data["device_id"])
     await api.async_authenticate()
 
-    # Store API on the entry for later use (services, etc.)
-    entry.runtime_data = type('RuntimeData', (), {})()
-    entry.runtime_data.api = api
-
     # -----------------------------------------------------------------
     # Data coordinator (polls map list & position)
     # -----------------------------------------------------------------
     coordinator = TuyaVacuumCoordinator(hass, api, entry.data.get("track_position", True))
-    entry.runtime_data.coordinator = coordinator
     await coordinator.async_config_entry_first_refresh()
+
+    # -----------------------------------------------------------------
+    # Store runtime data
+    # -----------------------------------------------------------------
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
+        "api": api,
+        "coordinator": coordinator,
+    }
 
     # -----------------------------------------------------------------
     # Register platforms
@@ -52,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # -----------------------------------------------------------------
     # Register services
     # -----------------------------------------------------------------
+    from .services import async_setup_services
     await async_setup_services(hass, entry)
 
     # -----------------------------------------------------------------

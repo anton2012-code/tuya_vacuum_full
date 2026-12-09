@@ -6,6 +6,12 @@ from homeassistant.components.camera import Camera
 from .coordinator import TuyaVacuumCoordinator
 
 
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Set up the Tuya Vacuum Map camera."""
+    coordinator = hass.data["tuya_vacuum_full"][entry.entry_id]["coordinator"]
+    async_add_entities([TuyaVacuumMapCamera(coordinator)])
+
+
 class TuyaVacuumMapCamera(Camera):
     """Camera entity that shows the latest vacuum map image."""
 
