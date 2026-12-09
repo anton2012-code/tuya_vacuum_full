@@ -11,3 +11,6 @@ tuya_devices_*.csv
 tuya_devices_*.json
 map_out/
 *.bat
+
+captures/*
+!captures/.gitkeep
